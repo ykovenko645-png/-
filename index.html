@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Talismanmyzik — Музыкальная платформа (Украина)</title>
+  <meta name="description" content="Talismanmyzik — музыкальная платформа для публикации треков и битов, онлайн-прослушивания с живым эквалайзером и поиска музыки." />
+  <meta name="keywords" content="Talismanmyzik, музыкальная платформа, слушать треки онлайн, скачать музыку, загрузить бит, стриминг музыки" />
+  <meta property="og:title" content="Talismanmyzik — Музыкальная платформа" />
+  <meta property="og:description" content="Публикуй треки и биты, слушай онлайн с эквалайзером и ищи музыку на Talismanmyzik." />
+  <meta property="og:type" content="website" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://talismanmyzik.netlify.app/" />
+  <meta property="og:url" content="https://talismanmyzik.netlify.app/" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            bgbase: '#09090d',
+            surface: '#111118',
+            surface2: '#181824',
+            neoncyan: '#22d3ee',
+            neonpurple: '#a855f7'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #09090d;
+      color: #f4f4f8;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    input[type="range"].player-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].player-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #22d3ee, #a855f7);
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
+      cursor: pointer;
+    }
+
+    @keyframes eqPulse {
+      0%, 100% { transform: scaleY(0.25); }
+      50% { transform: scaleY(1); }
+    }
+
+    .eq-bar {
+      width: 3px;
+      height: 16px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #22d3ee, #a855f7);
+      transform-origin: bottom;
+      transform: scaleY(0.25);
+    }
+
+    .eq-active .eq-bar {
+      animation: eqPulse 0.8s ease-in-out infinite;
+    }
+    .eq-active .eq-bar:nth-child(2) { animation-delay: 0.15s; }
+    .eq-active .eq-bar:nth-child(3) { animation-delay: 0.3s; }
+    .eq-active .eq-bar:nth-child(4) { animation-delay: 0.45s; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Экран проверки региона (только Украина) -->
+  <div id="geoGateOverlay" class="fixed inset-0 z-[100] bg-[#09090d] flex items-center justify-center p-6 text-center">
+    <div id="geoGateCard" class="max-w-md w-full rounded-3xl border border-white/10 bg-surface p-8 space-y-4 shadow-2xl">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-cyan-400/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300 font-bold text-lg">
+        UA
+      </div>
+      <h2 id="geoGateTitle" class="text-xl font-bold text-white">Проверка доступа по региону...</h2>
+      <p id="geoGateText" class="text-sm text-zinc-400">
+        Пожалуйста, подождите пару секунд. Сайт Talismanmyzik доступен только на территории Украины.
+      </p>
+      <button
+        id="retryGeoBtn"
+        type="button"
+        class="hidden mx-auto px-4 py-2 rounded-xl text-xs font-semibold bg-surface2 hover:bg-white/10 border border-white/15 text-cyan-300 transition cursor-pointer"
+      >
+        Проверить снова
+      </button>
+    </div>
+  </div>
+
+  <!-- Шапка -->
+  <header class="sticky top-0 z-40 border-b border-white/10 bg-[#09090d]/85 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <a href="#" id="logoResetBtn" class="flex items-center gap-2.5 shrink-0 group">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400/20 to-purple-500/20 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_20px_rgba(34,211,238,0.2)] group-hover:shadow-[0_0_26px_rgba(168,85,247,0.35)] transition">
+          <span class="text-transparent bg-clip-text bg-gradient-to-tr from-cyan-400 to-purple-400 font-extrabold text-lg">T</span>
+        </div>
+        <span class="font-bold tracking-tight text-lg text-white">Talisman<span class="text-cyan-400">myzik</span></span>
+      </a>
+
+      <div class="hidden md:flex flex-1 max-w-md mx-4 relative">
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="Глобальный поиск музыки, артистов, битов..."
+          class="w-full rounded-xl bg-surface2 border border-white/10 focus:border-cyan-400/60 focus:ring-2 focus:ring-cyan-400/20 px-4 py-2 text-sm text-white placeholder-zinc-400 outline-none transition"
+        />
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <span class="hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300">
+          UA Only
+        </span>
+
+        <span id="apiStatusBadge" class="hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-300">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+          Audius API
+        </span>
+
+        <button
+          id="profileBtn"
+          type="button"
+          class="px-3 py-2 rounded-xl text-sm font-medium bg-surface2 hover:bg-white/10 border border-white/10 text-zinc-200 transition cursor-pointer"
+        >
+          Кабинет
+        </button>
+
+        <button
+          id="openUploadBtn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-cyan-400 to-purple-500 text-zinc-950 hover:opacity-95 shadow-[0_0_20px_rgba(34,211,238,0.25)] transition cursor-pointer"
+        >
+          Опубликовать
+        </button>
+      </div>
+    </div>
+
+    <div class="md:hidden px-4 pb-3">
+      <input
+        id="mobileSearchInput"
+        type="text"
+        placeholder="Поиск музыки, артистов, битов..."
+        class="w-full rounded-xl bg-surface2 border border-white/10 focus:border-cyan-400/60 px-3.5 py-2 text-sm text-white placeholder-zinc-400 outline-none"
+      />
+    </div>
+  </header>
+
+  <!-- Основной контент -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 pb-36 sm:pb-28 space-y-8">
+    <section class="relative overflow-hidden rounded-3xl border border-white/10 bg-surface p-6 sm:p-10">
+      <div class="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-purple-600/20 blur-3xl"></div>
+      <div class="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-cyan-500/20 blur-3xl"></div>
+
+      <div class="relative z-10 grid lg:grid-cols-12 gap-6 items-center">
+        <div class="lg:col-span-7 space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-cyan-400/10 border border-cyan-400/30 text-cyan-300">
+            <span>Глобальный каталог Audius • Свои релизы • Эквалайзер</span>
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+            Тысячи треков и битов в одном плеере на <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-purple-400">Talismanmyzik</span>
+          </h1>
+          <p class="text-zinc-400 text-sm sm:text-base max-w-xl">
+            Ищи любую музыку из открытого каталога Audius, слушай мировые тренды или загружай собственные треки без лишнего шума.
+          </p>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <button
+              id="heroPlayBtn"
+              type="button"
+              class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-white text-zinc-950 hover:bg-zinc-200 transition cursor-pointer"
+            >
+              Слушать тренды
+            </button>
+            <button
+              id="heroUploadBtn"
+              type="button"
+              class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-surface2 hover:bg-white/10 border border-white/15 text-white transition cursor-pointer"
+            >
+              Загрузить свой трек
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5">
+          <div class="rounded-2xl overflow-hidden border border-white/10 bg-surface2 shadow-2xl">
+            <img
+              src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='450' viewBox='0 0 800 450'%3E%3Cdefs%3E%3ClinearGradient id='g1' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2309090d'/%3E%3Cstop offset='50%25' stop-color='%2316132b'/%3E%3Cstop offset='100%25' stop-color='%230c2233'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='800' height='450' fill='url(%23g1)'/%3E%3Ccircle cx='620' cy='140' r='130' fill='%23a855f7' fill-opacity='0.22'/%3E%3Ccircle cx='210' cy='330' r='150' fill='%2322d3ee' fill-opacity='0.2'/%3E%3Crect x='150' y='215' width='18' height='80' rx='9' fill='%2322d3ee'/%3E%3Crect x='184' y='175' width='18' height='160' rx='9' fill='%2338bdf8'/%3E%3Crect x='218' y='135' width='18' height='230' rx='9' fill='%23818cf8'/%3E%3Crect x='252' y='165' width='18' height='175' rx='9' fill='%23a855f7'/%3E%3Crect x='286' y='200' width='18' height='105' rx='9' fill='%2322d3ee'/%3E%3Ctext x='340' y='225' fill='%23ffffff' font-family='Inter,sans-serif' font-size='38' font-weight='800'%3ETALISMAN MYZIK%3C/text%3E%3Ctext x='342' y='262' fill='%23a1a1aa' font-family='Inter,sans-serif' font-size='20'%3ENeon Audio Studio %26 Stream%3C/text%3E%3C/svg%3E"
+              alt="Talismanmyzik баннер"
+              class="w-full h-52 sm:h-60 object-cover"
+            />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 bg-surface p-1 rounded-xl border border-white/10">
+          <button type="button" data-source="all" class="source-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-400/20 text-cyan-300 transition cursor-pointer">
+            Все треки
+          </button>
+          <button type="button" data-source="audius" class="source-tab px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition cursor-pointer">
+            Онлайн (Audius)
+          </button>
+          <button type="button" data-source="local" class="source-tab px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition cursor-pointer">
+            Мои / Локальные
+          </button>
+        </div>
+
+        <div id="trackCount" class="text-xs sm:text-sm text-zinc-400">Загрузка каталога...</div>
+      </div>
+
+      <div id="genreFilters" class="flex flex-wrap items-center gap-2"></div>
+
+      <div id="tracksGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+      <div class="flex justify-center pt-2">
+        <button
+          id="loadMoreBtn"
+          type="button"
+          class="hidden px-5 py-2.5 rounded-xl text-xs font-semibold bg-surface2 hover:bg-white/10 border border-white/15 text-cyan-300 transition cursor-pointer"
+        >
+          Загрузить ещё треки
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Закреплённый нижний плеер -->
+  <div class="fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-[#0d0d14]/95 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row items-center gap-3 sm:gap-5">
+      <div class="flex items-center gap-3 w-full sm:w-72 shrink-0">
+        <img
+          id="playerCover"
+          src=""
+          alt=""
+          class="hidden w-10 h-10 rounded-lg object-cover border border-white/10 shrink-0"
+        />
+        <div id="playerEq" class="eq flex items-end gap-1 h-6 px-2 py-1 rounded-lg bg-surface2 border border-white/10 shrink-0">
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div id="playerTitle" class="text-sm font-semibold text-white truncate">Выбери трек для запуска</div>
+          <div id="playerArtist" class="text-xs text-zinc-400 truncate">Talismanmyzik Player</div>
+        </div>
+      </div>
+
+      <div class="flex-1 w-full flex items-center gap-2 sm:gap-3">
+        <button
+          id="prevTrackBtn"
+          type="button"
+          class="w-8 h-8 rounded-full bg-surface2 hover:bg-white/10 border border-white/10 text-zinc-200 text-xs flex items-center justify-center shrink-0 transition cursor-pointer"
+          aria-label="Предыдущий трек"
+          title="Предыдущий трек"
+        >
+          ⏮
+        </button>
+        <button
+          id="playPauseBtn"
+          type="button"
+          class="w-10 h-10 rounded-full bg-gradient-to-r from-cyan-400 to-purple-500 text-zinc-950 font-bold flex items-center justify-center shrink-0 hover:scale-105 transition cursor-pointer"
+          aria-label="Воспроизвести или пауза"
+        >
+          ▶
+        </button>
+        <button
+          id="nextTrackBtn"
+          type="button"
+          class="w-8 h-8 rounded-full bg-surface2 hover:bg-white/10 border border-white/10 text-zinc-200 text-xs flex items-center justify-center shrink-0 transition cursor-pointer"
+          aria-label="Следующий трек"
+          title="Следующий трек"
+        >
+          ⏭
+        </button>
+        <span id="currentTimeLabel" class="text-xs text-zinc-400 w-10 text-right tabular-nums">0:00</span>
+        <input id="progressRange" type="range" min="0" max="100" value="0" class="player-range flex-1" />
+        <span id="durationLabel" class="text-xs text-zinc-400 w-10 tabular-nums">0:00</span>
+      </div>
+
+      <div class="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-zinc-400">🔊</span>
+          <input id="volumeRange" type="range" min="0" max="1" step="0.01" value="0.8" class="player-range w-24" />
+        </div>
+        <button
+          id="downloadCurrentBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-surface2 hover:bg-white/10 border border-white/10 text-cyan-300 transition cursor-pointer"
+        >
+          Скачать
+        </button>
+      </div>
+    </div>
+    <audio id="audioElement" preload="metadata"></audio>
+  </div>
+
+  <!-- Модалка публикации трека -->
+  <div id="uploadModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-2xl border border-white/10 bg-surface p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white">Публикация трека</h2>
+        <button id="closeUploadBtn" type="button" class="text-zinc-400 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <form id="uploadForm" class="space-y-3.5">
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">Название трека *</label>
+          <input id="trackTitleInput" type="text" required placeholder="Например: Ночной дрифт" class="w-full rounded-xl bg-surface2 border border-white/10 px-3.5 py-2 text-sm text-white outline-none focus:border-cyan-400/60" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">Артист / Ник *</label>
+            <input id="trackArtistInput" type="text" required placeholder="Minik" class="w-full rounded-xl bg-surface2 border border-white/10 px-3.5 py-2 text-sm text-white outline-none focus:border-cyan-400/60" />
+          </div>
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">Жанр</label>
+            <input id="trackGenreInput" type="text" placeholder="Rap / Phonk / Electronic" class="w-full rounded-xl bg-surface2 border border-white/10 px-3.5 py-2 text-sm text-white outline-none focus:border-cyan-400/60" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">Аудиофайл (MP3 / WAV / OGG) или прямая ссылка</label>
+          <input id="trackFileInput" type="file" accept="audio/*" class="w-full text-xs text-zinc-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-surface2 file:text-cyan-300 hover:file:bg-white/10 mb-2" />
+          <input id="trackUrlInput" type="url" placeholder="https://... (если без загрузки файла)" class="w-full rounded-xl bg-surface2 border border-white/10 px-3.5 py-2 text-sm text-white outline-none focus:border-cyan-400/60" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelUploadBtn" class="px-4 py-2 rounded-xl text-sm bg-surface2 text-zinc-300 hover:bg-white/10 cursor-pointer">Отмена</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-cyan-400 to-purple-500 text-zinc-950 hover:opacity-95 cursor-pointer">Добавить в каталог</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модалка кабинета -->
+  <div id="profileModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white">Кабинет</h2>
+        <button id="closeProfileBtn" type="button" class="text-zinc-400 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <div class="space-y-2 text-sm text-zinc-300">
+        <p><span class="text-zinc-400">Платформа:</span> Talismanmyzik</p>
+        <p><span class="text-zinc-400">Доступ по региону:</span> Только Украина (UA)</p>
+        <p><span class="text-zinc-400">Онлайн-каталог:</span> <span id="profileApiHost">Подключение к Audius...</span></p>
+        <p><span class="text-zinc-400">Загружено треков в списке:</span> <span id="profileTracksCount">0</span></p>
+      </div>
+      <div class="pt-2 flex justify-between items-center">
+        <button id="resetDemoBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 cursor-pointer">
+          Сбросить локальные треки
+        </button>
+        <button id="closeProfileOkBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white text-zinc-950 cursor-pointer">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(value) {
+      return escapeHtml(value).replace(/`/g, '&#96;');
+    }
+
+    function isSafeAudioUrl(url) {
+      if (!url || typeof url !== 'string') return false;
+      if (url.startsWith('blob:')) return true;
+      try {
+        const parsed = new URL(url, window.location.href);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch {
+        return false;
+      }
+    }
+
+    async function fetchJsonWithTimeout(url, timeoutMs = 5000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { cache: 'no-store', signal: controller.signal });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function verifyUkraineAccess() {
+      const overlay = document.getElementById('geoGateOverlay');
+      const titleEl = document.getElementById('geoGateTitle');
+      const textEl = document.getElementById('geoGateText');
+      const retryBtn = document.getElementById('retryGeoBtn');
+
+      if (!overlay) return;
+
+      titleEl.textContent = 'Проверка доступа по региону...';
+      textEl.textContent = 'Пожалуйста, подождите пару секунд. Сайт Talismanmyzik доступен только на территории Украины.';
+      retryBtn.classList.add('hidden');
+
+      if (window.location.protocol === 'file:') {
+        overlay.remove();
+        return;
+      }
+
+      const [ipapiData, ipwhoData] = await Promise.all([
+        fetchJsonWithTimeout('https://ipapi.co/json/'),
+        fetchJsonWithTimeout('https://ipwho.is/')
+      ]);
+
+      const c1 = (ipapiData && ipapiData.country_code) ? String(ipapiData.country_code).toUpperCase() : '';
+      const c2 = (ipwhoData && ipwhoData.country_code) ? String(ipwhoData.country_code).toUpperCase() : '';
+
+      if (c1 === 'UA' || c2 === 'UA') {
+        overlay.remove();
+        return;
+      }
+
+      const detected = c1 || c2;
+      titleEl.textContent = 'Доступ ограничен';
+      textEl.textContent = detected
+        ? `Сайт Talismanmyzik работает только на территории Украины (определён регион: ${detected}).`
+        : 'Не удалось подтвердить местоположение в Украине. Отключите VPN/прокси или повторите проверку.';
+      retryBtn.classList.remove('hidden');
+    }
+
+    document.getElementById('retryGeoBtn').addEventListener('click', verifyUkraineAccess);
+    verifyUkraineAccess();
+
+    const AUDIUS_APP_NAME = 'Talismanmyzik';
+    const FALLBACK_AUDIUS_HOSTS = [
+      'https://discoveryprovider.audius.co',
+      'https://discoveryprovider2.audius.co',
+      'https://discoveryprovider3.audius.co'
+    ];
+    let audiusHost = '';
+    let audiusTracks = [];
+    let audiusOffset = 0;
+    const AUDIUS_LIMIT = 18;
+    let isLoadingAudius = false;
+    let lastAudiusQuery = '';
+
+    async function resolveAudiusHost() {
+      if (audiusHost) return audiusHost;
+      const discovery = await fetchJsonWithTimeout('https://api.audius.co', 4000);
+      if (discovery && Array.isArray(discovery.data) && discovery.data.length) {
+        audiusHost = discovery.data[Math.floor(Math.random() * discovery.data.length)];
+      } else {
+        audiusHost = FALLBACK_AUDIUS_HOSTS[0];
+      }
+      document.getElementById('profileApiHost').textContent = audiusHost.replace('https://', '');
+      return audiusHost;
+    }
+
+    function mapAudiusTrack(item) {
+      const id = String(item.id || '');
+      const artwork = item.artwork && (item.artwork['480x480'] || item.artwork['150x150']) || '';
+      const artistName = (item.user && item.user.name) ? item.user.name : 'Audius Artist';
+      const safeTitle = String(item.title || 'Без названия');
+      return {
+        id: `aud-${id}`,
+        rawAudiusId: id,
+        title: safeTitle,
+        artist: String(artistName),
+        genre: String(item.genre || 'Electronic'),
+        artwork: isSafeAudioUrl(artwork) ? artwork : '',
+        duration: Number(item.duration) || 0,
+        url: '',
+        filename: `${safeTitle.replace(/[\\/:*?"<>|]+/g, '_')}.mp3`,
+        source: 'audius',
+        isDemo: false
+      };
+    }
+
+    async function fetchAudiusCatalog({ query = '', reset = true } = {}) {
+      if (isLoadingAudius) return;
+      isLoadingAudius = true;
+      const loadMoreBtn = document.getElementById('loadMoreBtn');
+      const statusBadge = document.getElementById('apiStatusBadge');
+
+      if (reset) {
+        audiusOffset = 0;
+        lastAudiusQuery = query;
+      }
+
+      statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>Загрузка...';
+      if (reset) renderTracks(true);
+
+      try {
+        const host = await resolveAudiusHost();
+        const trimmed = query.trim();
+        const endpoint = trimmed
+          ? `${host}/v1/tracks/search?query=${encodeURIComponent(trimmed)}&limit=${AUDIUS_LIMIT}&offset=${audiusOffset}&app_name=${AUDIUS_APP_NAME}`
+          : `${host}/v1/tracks/trending?limit=${AUDIUS_LIMIT}&offset=${audiusOffset}&app_name=${AUDIUS_APP_NAME}`;
+
+        const data = await fetchJsonWithTimeout(endpoint, 6500);
+        const items = (data && Array.isArray(data.data)) ? data.data : [];
+        const mapped = items.filter(t => t && t.id && t.is_streamable !== false).map(mapAudiusTrack);
+
+        if (reset) {
+          audiusTracks = mapped;
+        } else {
+          const existingIds = new Set(audiusTracks.map(t => t.id));
+          audiusTracks = [...audiusTracks, ...mapped.filter(t => !existingIds.has(t.id))];
+        }
+
+        audiusOffset += mapped.length;
+        loadMoreBtn.classList.toggle('hidden', mapped.length < AUDIUS_LIMIT || activeSource === 'local');
+        statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span>Audius Online';
+      } catch {
+        statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-400"></span>Audius Offline';
+        loadMoreBtn.classList.add('hidden');
+      } finally {
+        isLoadingAudius = false;
+        renderGenres();
+        renderTracks(false);
+      }
+    }
+
+    const demoUrlCache = new Map();
+    const sessionBlobUrls = new Set();
+
+    function makeDemoWavUrl(baseFreq = 220) {
+      if (demoUrlCache.has(baseFreq)) return demoUrlCache.get(baseFreq);
+
+      const sampleRate = 8000;
+      const duration = 2.5;
+      const numSamples = Math.floor(sampleRate * duration);
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples * 2, true);
+
+      for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        const step = Math.floor(t * 4) % 4;
+        const freq = baseFreq * [1, 1.25, 1.5, 1.125][step];
+        const env = Math.exp(-((t * 4) % 1) * 3.2);
+        const sample = Math.sin(2 * Math.PI * freq * t) * 0.35 * env;
+        view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample)) * 32767, true);
+      }
+
+      const url = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+      demoUrlCache.set(baseFreq, url);
+      return url;
+    }
+
+    const STORAGE_KEY = 'talismanmyzik_local_v3';
+
+    function createDefaultLocalTracks() {
+      return [
+        {
+          id: 'demo-1',
+          title: 'Neon Horizon (Demo)',
+          artist: 'Minik',
+          genre: 'Synth',
+          demoFreq: 196,
+          artwork: '',
+          url: '',
+          filename: 'Neon_Horizon_Minik.wav',
+          source: 'local',
+          isDemo: true
+        },
+        {
+          id: 'demo-2',
+          title: 'Drift Pulse (Demo)',
+          artist: 'Talisman Crew',
+          genre: 'Phonk',
+          demoFreq: 220,
+          artwork: '',
+          url: '',
+          filename: 'Drift_Pulse_Talisman.wav',
+          source: 'local',
+          isDemo: true
+        }
+      ];
+    }
+
+    function loadLocalTracks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultLocalTracks();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || !parsed.length) return createDefaultLocalTracks();
+
+        return parsed.map((item, idx) => ({
+          id: String(item.id || `trk-${idx}`),
+          title: String(item.title || 'Без названия'),
+          artist: String(item.artist || 'Неизвестный артист'),
+          genre: String(item.genre || 'Сингл'),
+          demoFreq: Number(item.demoFreq) || 196,
+          artwork: '',
+          url: isSafeAudioUrl(item.url) && !String(item.url).startsWith('blob:') ? String(item.url) : '',
+          filename: String(item.filename || 'track.wav'),
+          source: 'local',
+          isDemo: Boolean(item.isDemo)
+        }));
+      } catch {
+        return createDefaultLocalTracks();
+      }
+    }
+
+    function saveLocalTracks() {
+      try {
+        const serializable = localTracks.map(t => ({
+          id: t.id,
+          title: t.title,
+          artist: t.artist,
+          genre: t.genre,
+          demoFreq: t.demoFreq || 196,
+          url: t.url && !t.url.startsWith('blob:') ? t.url : '',
+          filename: t.filename,
+          isDemo: Boolean(t.isDemo)
+        }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
+      } catch {}
+    }
+
+    function getAllTracks() {
+      if (activeSource === 'local') return localTracks;
+      if (activeSource === 'audius') return audiusTracks;
+      return [...localTracks, ...audiusTracks];
+    }
+
+    function getTrackAudioUrl(track) {
+      if (!track) return '';
+      if (track.source === 'audius' && track.rawAudiusId) {
+        const host = audiusHost || FALLBACK_AUDIUS_HOSTS[0];
+        return `${host}/v1/tracks/${encodeURIComponent(track.rawAudiusId)}/stream?app_name=${AUDIUS_APP_NAME}`;
+      }
+      if (track.url && isSafeAudioUrl(track.url)) return track.url;
+      if (track.isDemo || String(track.id).startsWith('demo-')) {
+        return makeDemoWavUrl(track.demoFreq || 196);
+      }
+      return '';
+    }
+
+    let localTracks = loadLocalTracks();
+    let activeSource = 'all';
+    let activeGenre = 'Все';
+    let searchQuery = '';
+    let currentTrackId = null;
+
+    const audio = document.getElementById('audioElement');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const prevTrackBtn = document.getElementById('prevTrackBtn');
+    const nextTrackBtn = document.getElementById('nextTrackBtn');
+    const progressRange = document.getElementById('progressRange');
+    const volumeRange = document.getElementById('volumeRange');
+    const currentTimeLabel = document.getElementById('currentTimeLabel');
+    const durationLabel = document.getElementById('durationLabel');
+    const playerTitle = document.getElementById('playerTitle');
+    const playerArtist = document.getElementById('playerArtist');
+    const playerCover = document.getElementById('playerCover');
+    const playerEq = document.getElementById('playerEq');
+    const downloadCurrentBtn = document.getElementById('downloadCurrentBtn');
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function getFilteredTracks() {
+      const q = searchQuery.trim().toLowerCase();
+      return getAllTracks().filter(t => {
+        const g = t.genre || 'Без жанра';
+        const matchesGenre = activeGenre === 'Все' || g === activeGenre;
+        if (t.source === 'audius') return matchesGenre;
+        const matchesQuery = !q
+          || t.title.toLowerCase().includes(q)
+          || t.artist.toLowerCase().includes(q)
+          || g.toLowerCase().includes(q);
+        return matchesGenre && matchesQuery;
+      });
+    }
+
+    function renderGenres() {
+      const genres = ['Все', ...new Set(getAllTracks().map(t => t.genre || 'Без жанра'))];
+      if (!genres.includes(activeGenre)) activeGenre = 'Все';
+
+      const container = document.getElementById('genreFilters');
+      container.innerHTML = '';
+
+      genres.slice(0, 14).forEach(g => {
+        const active = g === activeGenre;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = g;
+        btn.className = `px-3.5 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
+          active
+            ? 'bg-cyan-400/15 border-cyan-400/60 text-cyan-300'
+            : 'bg-surface2 border-white/10 text-zinc-400 hover:text-white hover:border-white/20'
+        }`;
+        btn.addEventListener('click', () => {
+          activeGenre = g;
+          renderGenres();
+          renderTracks();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function resetFilters() {
+      activeGenre = 'Все';
+      activeSource = 'all';
+      searchQuery = '';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('mobileSearchInput').value = '';
+      updateSourceTabs();
+      fetchAudiusCatalog({ query: '', reset: true });
+    }
+
+    function updateSourceTabs() {
+      document.querySelectorAll('.source-tab').forEach(btn => {
+        const isCurrent = btn.dataset.source === activeSource;
+        btn.className = isCurrent
+          ? 'source-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-400/20 text-cyan-300 transition cursor-pointer'
+          : 'source-tab px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition cursor-pointer';
+      });
+    }
+
+    document.querySelectorAll('.source-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeSource = btn.dataset.source;
+        activeGenre = 'Все';
+        updateSourceTabs();
+        document.getElementById('loadMoreBtn').classList.toggle('hidden', activeSource === 'local' || audiusTracks.length < AUDIUS_LIMIT);
+        renderGenres();
+        renderTracks();
+      });
+    });
+
+    function renderTracks(showSkeleton = false) {
+      const allCount = getAllTracks().length;
+      const filtered = getFilteredTracks();
+      document.getElementById('trackCount').textContent = `Показано: ${filtered.length} из ${allCount}`;
+      document.getElementById('profileTracksCount').textContent = String(allCount);
+
+      const grid = document.getElementById('tracksGrid');
+
+      if (showSkeleton && !filtered.length) {
+        grid.innerHTML = Array.from({ length: 6 }).map(() => `
+          <div class="rounded-2xl border border-white/10 bg-surface p-4 space-y-3 animate-pulse">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl bg-white/10"></div>
+              <div class="flex-1 space-y-2">
+                <div class="h-4 bg-white/10 rounded w-3/4"></div>
+                <div class="h-3 bg-white/5 rounded w-1/2"></div>
+              </div>
+            </div>
+            <div class="h-8 bg-white/5 rounded-xl"></div>
+          </div>
+        `).join('');
+        return;
+      }
+
+      if (!filtered.length) {
+        grid.innerHTML = `
+          <div class="col-span-full rounded-2xl border border-white/10 bg-surface p-8 text-center text-zinc-400 text-sm">
+            Ничего не найдено. Попробуй другой поисковый запрос или сбрось фильтры.
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(track => {
+        const isCurrent = track.id === currentTrackId;
+        const isPlaying = isCurrent && !audio.paused;
+        const canDelete = track.source === 'local' && !track.isDemo;
+        const hasAudio = Boolean(getTrackAudioUrl(track));
+        const badgeText = track.source === 'audius' ? 'Audius' : 'Локально';
+        const durLabel = track.duration ? formatTime(track.duration) : '';
+
+        return `
+          <article class="group rounded-2xl border ${isCurrent ? 'border-cyan-400/50 bg-surface2/90' : 'border-white/10 bg-surface hover:border-white/20'} p-4 flex flex-col justify-between gap-4 transition">
+            <div class="flex items-start gap-3.5">
+              ${track.artwork
+                ? `<img src="${escapeAttr(track.artwork)}" alt="" loading="lazy" class="w-14 h-14 rounded-xl object-cover border border-white/10 shrink-0 bg-surface2" />`
+                : `<div class="w-14 h-14 rounded-xl bg-gradient-to-br from-cyan-400/20 to-purple-500/20 border border-white/10 flex items-center justify-center text-cyan-300 font-bold text-lg shrink-0">♪</div>`
+              }
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-purple-300 truncate">${escapeHtml(track.genre || 'Сингл')}</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded-full ${track.source === 'audius' ? 'bg-cyan-400/10 text-cyan-300' : 'bg-zinc-800 text-zinc-400'}">${badgeText}</span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    ${isPlaying ? '<span class="text-xs text-cyan-400 font-medium">Играет</span>' : (durLabel ? `<span class="text-[11px] text-zinc-500 tabular-nums">${durLabel}</span>` : '')}
+                    ${canDelete ? `<button type="button" data-action="delete" data-id="${escapeAttr(track.id)}" class="text-xs text-zinc-500 hover:text-rose-400 transition cursor-pointer" title="Удалить трек">✕</button>` : ''}
+                  </div>
+                </div>
+                <h3 class="text-base font-bold text-white truncate" title="${escapeAttr(track.title)}">${escapeHtml(track.title)}</h3>
+                <p class="text-sm text-zinc-400 truncate">${escapeHtml(track.artist)}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+              <button
+                type="button"
+                data-action="play"
+                data-id="${escapeAttr(track.id)}"
+                ${!hasAudio ? 'disabled' : ''}
+                class="px-3.5 py-1.5 rounded-xl text-xs font-semibold ${
+                  !hasAudio
+                    ? 'bg-white/5 text-zinc-500 border border-white/5 cursor-not-allowed'
+                    : isPlaying
+                      ? 'bg-purple-500/25 text-purple-200 border border-purple-400/40 cursor-pointer'
+                      : 'bg-cyan-400/15 text-cyan-300 border border-cyan-400/30 hover:bg-cyan-400/25 cursor-pointer'
+                } transition"
+              >
+                ${isPlaying ? 'Пауза' : 'Слушать'}
+              </button>
+
+              <button
+                type="button"
+                data-action="download"
+                data-id="${escapeAttr(track.id)}"
+                ${!hasAudio ? 'disabled' : ''}
+                class="px-3 py-1.5 rounded-xl text-xs font-medium ${
+                  !hasAudio
+                    ? 'bg-white/5 text-zinc-600 border border-white/5 cursor-not-allowed'
+                    : 'bg-surface2 hover:bg-white/10 border border-white/10 text-zinc-300 cursor-pointer'
+                } transition"
+              >
+                Скачать
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('tracksGrid').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn || btn.disabled) return;
+      const { action, id } = btn.dataset;
+      if (action === 'play') playTrackById(id);
+      if (action === 'download') triggerDownload(id);
+      if (action === 'delete') deleteLocalTrackById(id);
+    });
+
+    function deleteLocalTrackById(id) {
+      if (currentTrackId === id) {
+        audio.pause();
+        audio.removeAttribute('src');
+        currentTrackId = null;
+        playerTitle.textContent = 'Выбери трек для запуска';
+        playerArtist.textContent = 'Talismanmyzik Player';
+        playerCover.classList.add('hidden');
+        progressRange.value = '0';
+        currentTimeLabel.textContent = '0:00';
+        durationLabel.textContent = '0:00';
+      }
+      localTracks = localTracks.filter(t => t.id !== id);
+      saveLocalTracks();
+      renderGenres();
+      renderTracks();
+    }
+
+    function playTrackById(id) {
+      const track = getAllTracks().find(t => t.id === id);
+      if (!track) return;
+
+      const src = getTrackAudioUrl(track);
+      if (!src) return;
+
+      if (currentTrackId === id) {
+        if (audio.paused) {
+          audio.play().catch(() => {});
+        } else {
+          audio.pause();
+        }
+        return;
+      }
+
+      currentTrackId = id;
+      audio.src = src;
+      playerTitle.textContent = track.title;
+      playerArtist.textContent = `${track.artist} • ${track.genre || 'Сингл'}`;
+      if (track.artwork) {
+        playerCover.src = track.artwork;
+        playerCover.classList.remove('hidden');
+      } else {
+        playerCover.classList.add('hidden');
+      }
+      audio.play().catch(() => {});
+      renderTracks();
+    }
+
+    function stepTrack(offset) {
+      const playable = getFilteredTracks().filter(t => Boolean(getTrackAudioUrl(t)));
+      const list = playable.length ? playable : getAllTracks().filter(t => Boolean(getTrackAudioUrl(t)));
+      if (!list.length) return;
+
+      const idx = list.findIndex(t => t.id === currentTrackId);
+      const nextIdx = idx === -1 ? 0 : (idx + offset + list.length) % list.length;
+      playTrackById(list[nextIdx].id);
+    }
+
+    function playFirstTrack() {
+      const list = getFilteredTracks().filter(t => Boolean(getTrackAudioUrl(t)));
+      const preferred = list.find(t => t.source === 'audius') || list[0];
+      if (preferred) playTrackById(preferred.id);
+    }
+
+    function triggerDownload(id) {
+      const track = getAllTracks().find(t => t.id === id);
+      if (!track) return;
+      const src = getTrackAudioUrl(track);
+      if (!src) return;
+
+      const safeName = (track.filename || `${track.title}.mp3`).replace(/[\\/:*?"<>|]+/g, '_');
+      const a = document.createElement('a');
+      a.href = src;
+      a.download = safeName;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    downloadCurrentBtn.addEventListener('click', () => {
+      if (currentTrackId) {
+        triggerDownload(currentTrackId);
+      } else {
+        const first = getAllTracks().find(t => Boolean(getTrackAudioUrl(t)));
+        if (first) triggerDownload(first.id);
+      }
+    });
+
+    let searchDebounceTimer = null;
+    function syncSearch(val) {
+      searchQuery = val;
+      const dInput = document.getElementById('searchInput');
+      const mInput = document.getElementById('mobileSearchInput');
+      if (dInput.value !== val) dInput.value = val;
+      if (mInput.value !== val) mInput.value = val;
+
+      renderTracks();
+
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        if (activeSource !== 'local' && val.trim() !== lastAudiusQuery.trim()) {
+          fetchAudiusCatalog({ query: val, reset: true });
+        }
+      }, 450);
+    }
+
+    document.getElementById('logoResetBtn').addEventListener('click', e => {
+      e.preventDefault();
+      resetFilters();
+    });
+
+    document.getElementById('heroPlayBtn').addEventListener('click', playFirstTrack);
+    document.getElementById('heroUploadBtn').addEventListener('click', () => toggleUpload(true));
+    document.getElementById('loadMoreBtn').addEventListener('click', () => {
+      fetchAudiusCatalog({ query: searchQuery, reset: false });
+    });
+
+    document.getElementById('searchInput').addEventListener('input', e => syncSearch(e.target.value));
+    document.getElementById('mobileSearchInput').addEventListener('input', e => syncSearch(e.target.value));
+
+    prevTrackBtn.addEventListener('click', () => stepTrack(-1));
+    nextTrackBtn.addEventListener('click', () => stepTrack(1));
+
+    playPauseBtn.addEventListener('click', () => {
+      if (!currentTrackId) {
+        playFirstTrack();
+        return;
+      }
+      if (audio.paused) audio.play().catch(() => {});
+      else audio.pause();
+    });
+
+    audio.addEventListener('play', () => {
+      playPauseBtn.textContent = '❚❚';
+      playerEq.classList.add('eq-active');
+      renderTracks();
+    });
+
+    audio.addEventListener('pause', () => {
+      playPauseBtn.textContent = '▶';
+      playerEq.classList.remove('eq-active');
+      renderTracks();
+    });
+
+    audio.addEventListener('ended', () => {
+      stepTrack(1);
+    });
+
+    audio.addEventListener('error', () => {
+      playPauseBtn.textContent = '▶';
+      playerEq.classList.remove('eq-active');
+      renderTracks();
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        progressRange.value = String((audio.currentTime / audio.duration) * 100);
+      }
+      currentTimeLabel.textContent = formatTime(audio.currentTime);
+    });
+
+    audio.addEventListener('loadedmetadata', () => {
+      durationLabel.textContent = formatTime(audio.duration);
+    });
+
+    progressRange.addEventListener('input', () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        audio.currentTime = (Number(progressRange.value) / 100) * audio.duration;
+      }
+    });
+
+    volumeRange.addEventListener('input', () => {
+      audio.volume = Number(volumeRange.value);
+    });
+    audio.volume = Number(volumeRange.value);
+
+    const uploadModal = document.getElementById('uploadModal');
+    const toggleUpload = show => {
+      uploadModal.classList.toggle('hidden', !show);
+      uploadModal.classList.toggle('flex', show);
+    };
+
+    document.getElementById('openUploadBtn').addEventListener('click', () => toggleUpload(true));
+    document.getElementById('closeUploadBtn').addEventListener('click', () => toggleUpload(false));
+    document.getElementById('cancelUploadBtn').addEventListener('click', () => toggleUpload(false));
+
+    document.getElementById('uploadForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const title = document.getElementById('trackTitleInput').value.trim();
+      const artist = document.getElementById('trackArtistInput').value.trim();
+      const genre = document.getElementById('trackGenreInput').value.trim() || 'Сингл';
+      const fileInput = document.getElementById('trackFileInput');
+      const urlInput = document.getElementById('trackUrlInput').value.trim();
+      const file = fileInput.files && fileInput.files[0];
+
+      if (!title || !artist) return;
+
+      let audioUrl = '';
+      if (file) {
+        audioUrl = URL.createObjectURL(file);
+        sessionBlobUrls.add(audioUrl);
+      } else if (urlInput && isSafeAudioUrl(urlInput)) {
+        audioUrl = urlInput;
+      } else {
+        audioUrl = makeDemoWavUrl(174.61);
+      }
+
+      const newTrack = {
+        id: 'trk-' + Date.now(),
+        title,
+        artist,
+        genre,
+        demoFreq: 174.61,
+        artwork: '',
+        url: audioUrl,
+        filename: file ? file.name : `${title.replace(/\s+/g, '_')}.wav`,
+        source: 'local',
+        isDemo: false
+      };
+
+      localTracks = [newTrack, ...localTracks];
+      saveLocalTracks();
+      renderGenres();
+      renderTracks();
+      e.target.reset();
+      toggleUpload(false);
+      playTrackById(newTrack.id);
+    });
+
+    window.addEventListener('beforeunload', () => {
+      sessionBlobUrls.forEach(u => URL.revokeObjectURL(u));
+      demoUrlCache.forEach(u => URL.revokeObjectURL(u));
+    });
+
+    const profileModal = document.getElementById('profileModal');
+    const toggleProfile = show => {
+      profileModal.classList.toggle('hidden', !show);
+      profileModal.classList.toggle('flex', show);
+    };
+
+    document.getElementById('profileBtn').addEventListener('click', () => toggleProfile(true));
+    document.getElementById('closeProfileBtn').addEventListener('click', () => toggleProfile(false));
+    document.getElementById('closeProfileOkBtn').addEventListener('click', () => toggleProfile(false));
+    document.getElementById('resetDemoBtn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      localTracks = createDefaultLocalTracks();
+      renderGenres();
+      renderTracks();
+      toggleProfile(false);
+    });
+
+    renderGenres();
+    renderTracks(true);
+    fetchAudiusCatalog({ query: '', reset: true });
+  </script>
+</body>
+</html>
